@@ -5,20 +5,28 @@ import cors from 'cors';
 const app = express();
 app.use(express.json());
 
+// Définissez le port de l'application
+const PORT = process.env.PORT || 3000;
+
+// Variables d'environnement pour Supabase
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 
+// ➡️  Vérification des variables d'environnement
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Les variables d\'environnement SUPABASE_URL et SUPABASE_ANON_KEY doivent être définies.');
 }
 
+// ➡️  Initialisation du client Supabase
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
+// ➡️  Utilisation de CORS pour permettre les requêtes de l'application mobile
 app.use(cors());
 
-// ➡️  MODIFIÉ : utilisez 'app.post' pour l'endpoint de recherche
+// ➡️  Endpoint de recherche
+// L'URL de cet endpoint sera 'https://votre-projet.vercel.app/api/search'
 app.post('/api/search', async (req, res) => {
-  const { query } = req.body; // ➡️  MODIFIÉ : lisez 'query' depuis 'req.body'
+  const { query } = req.body;
 
   if (!query) {
     return res.status(400).json({ error: 'Le paramètre de requête "query" est requis.' });
@@ -61,7 +69,8 @@ app.post('/api/search', async (req, res) => {
   }
 });
 
-// Endpoint pour l'initialisation des utilisateurs
+// ➡️  Endpoint pour l'initialisation des utilisateurs
+// L'URL de cet endpoint sera 'https://votre-projet.vercel.app/api/users'
 app.get('/api/users', async (req, res) => {
     try {
         const { data: users, error } = await supabase
@@ -79,4 +88,11 @@ app.get('/api/users', async (req, res) => {
     }
 });
 
+// ➡️  Ajout d'un endpoint pour Vercel
+// Vercel a besoin d'un fichier 'index.js' qui exporte un 'app'
+app.get('/', (req, res) => {
+  res.status(200).send('Bienvenue sur l\'API de recherche.');
+});
+
+// ➡️  Export de l'application pour Vercel
 export default app;
