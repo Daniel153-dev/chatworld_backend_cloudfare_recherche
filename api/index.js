@@ -13,16 +13,22 @@ const pool = new Pool({
 });
 
 app.post('/search', async (c) => {
+  let responseBody;
+  let responseStatus = 200;
+
   try {
     const { query } = await c.req.json();
 
     if (!query || typeof query !== 'string') {
-      return c.json({ error: 'La requête est invalide.' }, 400);
+      responseBody = { error: 'La requête est invalide.' };
+      responseStatus = 400;
+      // On arrête l'exécution ici pour ne pas continuer
+      return c.json(responseBody, responseStatus);
     }
 
     const searchQuery = `%${query}%`;
 
-    // Exécuter les deux requêtes en parallèle pour plus d'efficacité
+    // Exécuter les deux requêtes en parallèle
     const [userPromise, videoPromise] = await Promise.all([
       pool.query(
         `SELECT id, prenom, nom, photo, badge_verified 
@@ -74,17 +80,18 @@ app.post('/search', async (c) => {
       ...video,
     }));
 
-    // Combinez les résultats et renvoyez un tableau unique
+    // Combinez les résultats et préparez la réponse finale
     const combinedResults = [...userResults, ...videoResults];
-
-    // Renvoie la réponse JSON unique.
-    return c.json(combinedResults);
+    responseBody = combinedResults;
 
   } catch (err) {
     console.error('Erreur du serveur lors de la recherche :', err);
-    // Renvoie une erreur du serveur avec le statut 500
-    return c.json({ error: 'Erreur du serveur lors de la recherche.' }, 500);
+    responseBody = { error: 'Erreur du serveur lors de la recherche.' };
+    responseStatus = 500;
   }
+
+  // C'est le SEUL point de sortie pour la réponse en cas de succès ou d'échec
+  return c.json(responseBody, responseStatus);
 });
 
 export default app;
