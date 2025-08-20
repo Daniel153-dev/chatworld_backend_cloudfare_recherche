@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api/recherche_utilisateurs.js"
+      "destination": "/api/index.js"
     }
   ]
 }
