@@ -8,29 +8,30 @@ const app = new Hono();
 // Middleware CORS pour toutes les routes
 app.use('*', cors());
 
+// Initialisation du pool de connexion en dehors du gestionnaire de requêtes
+// pour qu'il soit réutilisé lors des appels à chaud (hot starts).
+// Cela réduit le temps de démarrage après le premier "cold start".
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
 app.post('/search', async (c) => {
-  let responseBody;
-  let responseStatus = 200;
-
   try {
-    // Lire le corps de la requête en tant que texte et le parser
+    // Lecture du corps de la requête
     const requestText = await c.req.text();
+    console.log("Requête reçue, corps:", requestText);
     const { query } = JSON.parse(requestText);
 
     if (!query || typeof query !== 'string') {
-      responseBody = { error: 'La requête est invalide.' };
-      responseStatus = 400;
-      return c.json(responseBody, responseStatus);
+      console.error("Requête invalide: 'query' manquant ou incorrect.");
+      return c.json({ error: 'La requête est invalide.' }, 400);
     }
 
     const searchQuery = `%${query}%`;
+    console.log("Début de la recherche pour:", searchQuery);
 
     // Exécuter les deux requêtes en parallèle
-    const [userPromise, videoPromise] = await Promise.all([
+    const [userResult, videoResult] = await Promise.all([
       pool.query(
         `SELECT id, prenom, nom, photo, badge_verified 
          FROM utilisateurs 
@@ -39,29 +40,29 @@ app.post('/search', async (c) => {
       ),
       pool.query(
         `SELECT 
-           v.id, 
-           v.url, 
-           v.description, 
-           v.date_creation, 
-           v.thumbnail_url as "thumbnailUrl", 
-           v.width, 
-           v.height,
-           v.view_count as "view_count",
-           v.comment_count as "comment_count",
-           json_build_object(
-             'id', u.id,
-             'prenom', u.prenom,
-             'nom', u.nom,
-             'photo', u.photo,
-             'badge_verified', u.badge_verified
-           ) AS utilisateur_id,
-           json_build_object(
-             'id', ca.id,
-             'prenom', ca.prenom,
-             'nom', ca.nom,
-             'photo', ca.photo,
-             'badge_verified', ca.badge_verified
-           ) AS co_author_id
+            v.id, 
+            v.url, 
+            v.description, 
+            v.date_creation, 
+            v.thumbnail_url as "thumbnailUrl", 
+            v.width, 
+            v.height,
+            v.view_count as "view_count",
+            v.comment_count as "comment_count",
+            json_build_object(
+              'id', u.id,
+              'prenom', u.prenom,
+              'nom', u.nom,
+              'photo', u.photo,
+              'badge_verified', u.badge_verified
+            ) AS utilisateur_id,
+            json_build_object(
+              'id', ca.id,
+              'prenom', ca.prenom,
+              'nom', ca.nom,
+              'photo', ca.photo,
+              'badge_verified', ca.badge_verified
+            ) AS co_author_id
          FROM videos v
          INNER JOIN utilisateurs u ON v.utilisateur_id = u.id
          LEFT JOIN utilisateurs ca ON v.co_author_id = ca.id
@@ -71,28 +72,25 @@ app.post('/search', async (c) => {
       ),
     ]);
 
-    const userResults = userPromise.rows.map(user => ({
+    const userResults = userResult.rows.map(user => ({
       type: 'user',
       ...user,
     }));
 
-    const videoResults = videoPromise.rows.map(video => ({
+    const videoResults = videoResult.rows.map(video => ({
       type: 'video',
       ...video,
     }));
 
-    // Combinez les résultats et préparez la réponse finale
     const combinedResults = [...userResults, ...videoResults];
-    responseBody = combinedResults;
+    console.log("Recherche terminée, nombre de résultats:", combinedResults.length);
+    
+    return c.json(combinedResults, 200);
 
   } catch (err) {
     console.error('Erreur du serveur lors de la recherche :', err);
-    responseBody = { error: 'Erreur du serveur lors de la recherche.' };
-    responseStatus = 500;
+    return c.json({ error: 'Erreur du serveur lors de la recherche.' }, 500);
   }
-
-  // C'est le SEUL point de sortie pour la réponse en cas de succès ou d'échec
-  return c.json(responseBody, responseStatus);
 });
 
 export default app;
