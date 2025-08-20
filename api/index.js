@@ -11,9 +11,19 @@ app.use('*', cors());
 // Initialisation du pool de connexion en dehors du gestionnaire de requêtes
 // pour qu'il soit réutilisé lors des appels à chaud (hot starts).
 // Cela réduit le temps de démarrage après le premier "cold start".
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+try {
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    // Ajout d'une configuration SSL pour contourner les problèmes de connexion
+    // sur Vercel. Si le problème persiste, essayez d'utiliser 'false' ou 'require'.
+    // ssl: {
+    //   rejectUnauthorized: false
+    // }
+  });
+  console.log("Pool de connexion à la base de données créé.");
+} catch (error) {
+  console.error("Erreur fatale lors de la création du pool de connexion :", error);
+}
 
 app.post('/search', async (c) => {
   try {
