@@ -17,12 +17,13 @@ app.post('/search', async (c) => {
   let responseStatus = 200;
 
   try {
-    const { query } = await c.req.json();
+    // Lire le corps de la requête en tant que texte et le parser
+    const requestText = await c.req.text();
+    const { query } = JSON.parse(requestText);
 
     if (!query || typeof query !== 'string') {
       responseBody = { error: 'La requête est invalide.' };
       responseStatus = 400;
-      // On arrête l'exécution ici pour ne pas continuer
       return c.json(responseBody, responseStatus);
     }
 
