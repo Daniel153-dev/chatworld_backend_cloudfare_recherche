@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/recherche_utilisateurs.js"
+    }
+  ]
+}
